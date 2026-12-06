@@ -1,4 +1,10 @@
 # Older changes
+## 1.0.0 (2026-09-10)
+- (iobroker-bot) Adapter requires node.js >= 22 now.
+- (copilot) Adapter requires js-controller >= 6.0.11 now
+- (copilot) Adapter requires admin >= 7.7.22 now
+- (mcm1957) Adapter has been migrated to iobroker-community-adapters organisation
+
 ## 0.4.0 (2024-09-17)
 * (@foxriver76) updated puppeteer dependency
 * (@foxriver76) allowed specifying an external browser for puppeteer

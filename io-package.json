@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "puppeteer",
-    "version": "1.1.3",
+    "version": "1.2.0",
     "news": {
+      "1.2.0": {
+        "en": "Added E-Paper profiles: pages (e.g. vis-2 views) are rendered in advance on an interval or CRON schedule and served by the web extension at once, with ETag/304 and a hint when the next image is due. The settings show the link of every image, ready to copy",
+        "de": "E-Paper-Profile hinzugefügt: Seiten (z. B. vis-2 Views) werden vorab per Intervall oder CRON gerendert und von der Web-Extension mit eTag/304 und dem Hinweis, wann das nächste Bild fällig ist. Die Einstellungen zeigen den Link jedes Bilds zum Kopieren",
+        "ru": "Добавлены профили электронных документов: страницы (например, просмотры vis-2) обрабатываются заранее по интервалу или расписанию CRON и сразу же передаются веб-расширением с указанием eTag/304 и подсказки, когда должно появиться следующее изображение. В настройках отображается ссылка на каждое изображение, готовое к копированию",
+        "pt": "Perfis E-Paper adicionados: páginas (p. ex., vis-2) são renderizadas antecipadamente e exibidas pela extensão web de uma vez, com ETag/304 e uma dica para a próxima imagem. O ajuste mostra o link de cada imagem, pronto para copiar",
+        "nl": "E-Paper-profielen toegevoegd: pagina's (bijvoorbeeld vis-2 views) worden vooraf weergegeven volgens een interval- of CRON-schema en worden meteen door de webextensie weergegeven, met ETag/304 en een hint wanneer de volgende afbeelding moet worden geplaatst. De instellingen tonen de link van elke afbeelding, klaar om te kopiëren",
+        "fr": "Profils E-Paper ajoutés : les pages (par exemple, vues 2) sont affichées à l'avance à intervalles réguliers ou CRON et diffusées par l'extension Web en une seule fois, avec ETag/304 et un indice de date de sortie. Les réglages indiquent le lien de chaque image, prêt à être copié",
+        "it": "Profili E-Paper aggiunti: le pagine (ad es. vis-2 views) sono rese in anticipo a intervalli o CRON e servite dall'estensione web, con ETag/304 e un indizio della prossima immagine. Il link di ogni immagine è pronto per la copia",
+        "es": "Perfiles de papel electrónico añadidos: las páginas (p. ej., vistas 2) se renderizan por adelantado según un intervalo o cron y la extensión web las publica de una vez, con ETAG/304 y una pista de cuándo va a salir la siguiente imagen. Los ajustes muestran el enlace de cada imagen lista para copiar",
+        "pl": "Dodano profile E-Paper: strony (np. widoki vis-2) są renderowane z wyprzedzeniem w interwałach lub harmonogramie CRON i obsługiwane przez rozszerzenie internetowe od razu, z eTag/304 i wskazówką, kiedy nastąpi następny obraz. Ustawienia pokazują link każdego obrazu, gotowy do skopiowania",
+        "uk": "Додані профілі E-Paper: сторінки (наприклад, перегляди vis-2) візуалізуються заздалегідь за інтервалом або графіком CRON і одночасно подаються веб-розширенням, з ETAG/304 та підказкою, коли має бути наступне зображення. Налаштування показують посилання кожного зображення, готового до копіювання",
+        "zh-cn": "添加了电子报配置文件：页面（例如vis-2视图）按时间间隔或CRON时间表提前渲染，并立即由网络扩展提供服务，带有Etag/304和下一张图像何时到期的提示。设置显示每张图像的链接，随时可以复制"
+      },
       "1.1.3": {
         "en": "Updated puppeteer to 26.0.0 (Chrome 158)\nUpdated dependencies",
         "de": "Puppeteer auf 26.0.0 aktualisiert (Chrome 158)\nNeue Abhängigkeiten",
@@ -80,19 +93,6 @@
         "pl": "zaktualizowana zależność lalkarza\npozwala na określenie zewnętrznej przeglądarki dla lalkarza",
         "uk": "оновлена залежність цуценя\nдозволяє вказати зовнішній браузер для цуценя",
         "zh-cn": "更新的傀儡依赖\n允许为傀儡指定外部浏览器"
-      },
-      "0.3.0": {
-        "en": "allowed to specify additional arguments for the puppeteer process\nupdated puppeteer dependency",
-        "de": "erlaubt, zusätzliche argumente für den puppenspieler-prozess anzugeben\naktualisierte puppeteer abhängigkeit",
-        "ru": "разрешено указывать дополнительные аргументы для марионеточного процесса\nобновленная зависимость марионеток",
-        "pt": "permitido especificar argumentos adicionais para o processo de puppeteer\ndependência puppeteer atualizada",
-        "nl": "mag aanvullende argumenten voor het puppeteerproces specificeren\nbijgewerkt puppeteer afhankelijkheid",
-        "fr": "permis de spécifier des arguments supplémentaires pour le processus marionnettiste\nmise à jour de la dépendance des marionnettistes",
-        "it": "permesso di specificare ulteriori argomenti per il processo di burattinaio\ndipendenza del burattino aggiornata",
-        "es": "permite especificar argumentos adicionales para el proceso del titiritero\ndependencia actualizada del titiritero",
-        "pl": "dozwolone określenie dodatkowych argumentów dla procesu lalkarza\nzaktualizowana zależność lalkarza",
-        "uk": "дозволило вказати додаткові аргументи для процесу цуценя\nоновлена залежність цуценя",
-        "zh-cn": "允许指定傀儡进程的其他参数\n更新的傀儡依赖"
       }
     },
     "titleLang": {
