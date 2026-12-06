@@ -228,6 +228,10 @@ This adapter would not have been possible without the great work of @foxriver67 
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Updated puppeteer to 26.0.0 (Chrome 158)
+- (@GermanBluefox) Updated dependencies
+
 ### 1.1.2 (2026-11-05)
 - (@GermanBluefox) ioBroker.web can stop the web extension and start it again with new settings instead of restarting itself (`supportsHotReload`, with a version of web that supports it)
 
