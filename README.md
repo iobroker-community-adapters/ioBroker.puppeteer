@@ -228,7 +228,7 @@ This adapter would not have been possible without the great work of @foxriver67 
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.1.3 (2026-12-06)
 - (@GermanBluefox) Updated puppeteer to 26.0.0 (Chrome 158)
 - (@GermanBluefox) Updated dependencies
 
@@ -251,10 +251,6 @@ This adapter would not have been possible without the great work of @foxriver67 
 - (copilot) Adapter requires js-controller >= 6.0.11 now
 - (copilot) Adapter requires admin >= 7.7.22 now
 - (mcm1957) Adapter has been migrated to iobroker-community-adapters organisation
-
-### 0.4.0 (2024-09-17)
-* (@foxriver76) updated puppeteer dependency
-* (@foxriver76) allowed specifying an external browser for puppeteer
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

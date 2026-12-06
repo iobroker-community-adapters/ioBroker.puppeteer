@@ -1,4 +1,8 @@
 # Older changes
+## 0.4.0 (2024-09-17)
+* (@foxriver76) updated puppeteer dependency
+* (@foxriver76) allowed specifying an external browser for puppeteer
+
 ## 0.3.0 (2024-05-19)
 * (foxriver76) allowed specifying additional arguments for the puppeteer process
 * (foxriver76) updated puppeteer dependency
