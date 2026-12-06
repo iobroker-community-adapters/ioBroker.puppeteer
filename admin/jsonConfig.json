@@ -1,90 +1,367 @@
 {
-    "type": "panel",
+    "type": "tabs",
     "i18n": true,
     "items": {
-        "useExternalBrowser": {
-            "type": "checkbox",
-            "label": "useExternalBrowser",
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12
+        "_main": {
+            "type": "panel",
+            "label": "mainSettings",
+            "items": {
+                "useExternalBrowser": {
+                    "type": "checkbox",
+                    "label": "useExternalBrowser",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "executablePath": {
+                    "placeholder": "executablePathPlaceholder",
+                    "hidden": "!data.useExternalBrowser",
+                    "newLine": true,
+                    "type": "text",
+                    "label": "executablePath",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "additionalArgs": {
+                    "newLine": true,
+                    "label": "additionalLaunchArgs",
+                    "type": "table",
+                    "uniqueColumns": [
+                        "Argument"
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "attr": "Argument",
+                            "label": "argument",
+                            "filter": false,
+                            "sort": false,
+                            "type": "autocomplete",
+                            "freeSolo": true,
+                            "options": [
+                                "--disable-lcd-text",
+                                "--disable-composited-antialiasing"
+                            ]
+                        }
+                    ]
+                },
+                "maxParallelRenders": {
+                    "newLine": true,
+                    "type": "number",
+                    "min": 0,
+                    "step": 1,
+                    "label": "maxParallelRenders",
+                    "help": "maxParallelRendersHelp",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "webInstance": {
+                    "newLine": true,
+                    "type": "instance",
+                    "adapter": "web",
+                    "all": true,
+                    "label": "webInstance",
+                    "help": "webInstanceHelp",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "webPath": {
+                    "type": "text",
+                    "label": "webPath",
+                    "help": "webPathHelp",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                }
+            }
         },
-        "executablePath": {
-            "placeholder": "executablePathPlaceholder",
-            "hidden": "!data.useExternalBrowser",
-            "newLine": true,
-            "type": "text",
-            "label": "executablePath",
-            "xs": 12,
-            "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
-        },
-        "additionalArgs": {
-            "newLine": true,
-            "label": "additionalLaunchArgs",
-            "type": "table",
-            "uniqueColumns": [
-                "Argument"
-            ],
-            "xs": 12,
-            "sm": 12,
-            "md": 12,
-            "lg": 12,
-            "xl": 12,
-            "items": [
-                {
-                    "attr": "Argument",
-                    "label": "argument",
-                    "filter": false,
-                    "sort": false,
-                    "type": "autocomplete",
-                    "freeSolo": true,
-                    "options": [
-                        "--disable-lcd-text",
-                        "--disable-composited-antialiasing"
+        "_epaper": {
+            "type": "panel",
+            "label": "epaperTab",
+            "items": {
+                "_epaperInfo": {
+                    "type": "staticText",
+                    "text": "epaperInfo",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_epaperLink": {
+                    "type": "staticText",
+                    "text": "epaperLinkInfo",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "epaperBaseUrl": {
+                    "type": "text",
+                    "label": "epaperBaseUrl",
+                    "help": "epaperBaseUrlHelp",
+                    "placeholder": "http://192.168.1.2:8082",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "epaperProfiles": {
+                    "type": "accordion",
+                    "titleAttr": "name",
+                    "clone": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "label": "epaperEnabled",
+                            "default": true,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 2,
+                            "lg": 2,
+                            "xl": 2
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "label": "epaperName",
+                            "help": "epaperNameHelp",
+                            "default": "display",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "type": "text",
+                            "attr": "url",
+                            "label": "epaperUrl",
+                            "help": "epaperUrlHelp",
+                            "placeholder": "http://192.168.1.2:8082/vis-2/?main#EPaper",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 6,
+                            "xl": 6
+                        },
+                        {
+                            "type": "textSendTo",
+                            "attr": "_imageUrl",
+                            "label": "epaperImageUrl",
+                            "help": "epaperImageUrlHelp",
+                            "container": "text",
+                            "copyToClipboard": true,
+                            "command": "epaperUrl",
+                            "jsonData": "{\"name\": \"${data.name}\", \"type\": \"${data.type}\", \"webInstance\": \"${globalData.webInstance}\", \"webPath\": \"${globalData.webPath}\", \"baseUrl\": \"${globalData.epaperBaseUrl}\"}",
+                            "alsoDependsOn": [
+                                "name",
+                                "type"
+                            ],
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
+                        },
+                        {
+                            "type": "number",
+                            "attr": "width",
+                            "label": "epaperWidth",
+                            "min": 1,
+                            "max": 10000,
+                            "default": 800,
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 2,
+                            "lg": 2,
+                            "xl": 2
+                        },
+                        {
+                            "type": "number",
+                            "attr": "height",
+                            "label": "epaperHeight",
+                            "min": 1,
+                            "max": 10000,
+                            "default": 480,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 2,
+                            "lg": 2,
+                            "xl": 2
+                        },
+                        {
+                            "type": "select",
+                            "attr": "type",
+                            "label": "epaperType",
+                            "default": "png",
+                            "options": [
+                                {
+                                    "label": "PNG",
+                                    "value": "png"
+                                },
+                                {
+                                    "label": "JPEG",
+                                    "value": "jpeg"
+                                }
+                            ],
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 2,
+                            "lg": 2,
+                            "xl": 2
+                        },
+                        {
+                            "type": "number",
+                            "attr": "quality",
+                            "label": "epaperQuality",
+                            "min": 1,
+                            "max": 100,
+                            "default": 90,
+                            "hidden": "data.type !== 'jpeg'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 2,
+                            "lg": 2,
+                            "xl": 2
+                        },
+                        {
+                            "type": "select",
+                            "attr": "waitUntil",
+                            "label": "epaperWaitUntil",
+                            "help": "epaperWaitUntilHelp",
+                            "default": "load",
+                            "newLine": true,
+                            "options": [
+                                {
+                                    "label": "load",
+                                    "value": "load"
+                                },
+                                {
+                                    "label": "domcontentloaded",
+                                    "value": "domcontentloaded"
+                                },
+                                {
+                                    "label": "networkidle0",
+                                    "value": "networkidle0"
+                                },
+                                {
+                                    "label": "networkidle2",
+                                    "value": "networkidle2"
+                                }
+                            ],
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 3,
+                            "lg": 3,
+                            "xl": 3
+                        },
+                        {
+                            "type": "text",
+                            "attr": "waitForSelector",
+                            "label": "epaperWaitForSelector",
+                            "help": "epaperWaitForSelectorHelp",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 3,
+                            "lg": 3,
+                            "xl": 3
+                        },
+                        {
+                            "type": "number",
+                            "attr": "waitForTimeout",
+                            "label": "epaperWaitForTimeout",
+                            "help": "epaperWaitForTimeoutHelp",
+                            "min": 0,
+                            "max": 120000,
+                            "default": 2000,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 3,
+                            "lg": 3,
+                            "xl": 3
+                        },
+                        {
+                            "type": "select",
+                            "attr": "scheduleType",
+                            "label": "epaperScheduleType",
+                            "default": "interval",
+                            "newLine": true,
+                            "options": [
+                                {
+                                    "label": "epaperScheduleInterval",
+                                    "value": "interval"
+                                },
+                                {
+                                    "label": "epaperScheduleCron",
+                                    "value": "cron"
+                                }
+                            ],
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 3,
+                            "lg": 3,
+                            "xl": 3
+                        },
+                        {
+                            "type": "number",
+                            "attr": "interval",
+                            "label": "epaperInterval",
+                            "min": 1,
+                            "default": 15,
+                            "hidden": "data.scheduleType === 'cron'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 3,
+                            "lg": 3,
+                            "xl": 3
+                        },
+                        {
+                            "type": "cron",
+                            "attr": "cron",
+                            "label": "epaperCron",
+                            "help": "epaperCronHelp",
+                            "default": "*/15 * * * *",
+                            "hidden": "data.scheduleType !== 'cron'",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 6,
+                            "lg": 6,
+                            "xl": 6
+                        }
                     ]
                 }
-            ]
-        },
-        "maxParallelRenders": {
-            "newLine": true,
-            "type": "number",
-            "min": 0,
-            "step": 1,
-            "label": "maxParallelRenders",
-            "help": "maxParallelRendersHelp",
-            "xs": 12,
-            "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
-        },
-        "webInstance": {
-            "newLine": true,
-            "type": "instance",
-            "adapter": "web",
-            "all": true,
-            "label": "webInstance",
-            "help": "webInstanceHelp",
-            "xs": 12,
-            "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
-        },
-        "webPath": {
-            "type": "text",
-            "label": "webPath",
-            "help": "webPathHelp",
-            "xs": 12,
-            "sm": 12,
-            "md": 6,
-            "lg": 4,
-            "xl": 4
+            }
         }
     }
 }

@@ -13,6 +13,19 @@
 import type { Server as HttpServer } from 'node:http';
 import type { Server as HttpsServer } from 'node:https';
 import type { Express, Request, Response, NextFunction } from 'express';
+import {
+    EPAPER_CONTENT_TYPES,
+    EPAPER_FOLDER,
+    computeEtag,
+    epaperFileName,
+    etagMatches,
+    extensionRoute,
+    isHttpUrl,
+    matchEpaperRequest,
+    normalizeEpaperProfiles,
+    secondsUntilNextImage,
+    type EpaperProfile,
+} from './lib/epaper';
 
 /**
  * A browser is waiting on the other end, so a silent adapter must not hang the request forever.
@@ -101,23 +114,6 @@ function toNumber(value: unknown): number | undefined {
 }
 
 /**
- * Checks that a query parameter is an absolute http(s) URL.
- *
- * @param value raw query value
- */
-function isHttpUrl(value: unknown): boolean {
-    if (typeof value !== 'string') {
-        return false;
-    }
-    try {
-        const { protocol } = new URL(value);
-        return protocol === 'http:' || protocol === 'https:';
-    } catch {
-        return false;
-    }
-}
-
-/**
  * Turns whatever was thrown or answered into something readable.
  *
  * `String(new Error('...'))` is fine, but an error that travelled through the states database is a
@@ -157,6 +153,8 @@ export default class PuppeteerWebExtension {
     /** Namespace of the puppeteer instance this extension belongs to, e.g. `puppeteer.0` */
     private readonly namespace: string;
     private readonly route: string;
+    /** The E-Paper profiles of the puppeteer instance by name: the adapter renders them, this serves them */
+    private readonly epaperProfiles: Map<string, EpaperProfile>;
     private unloaded = false;
 
     /**
@@ -187,8 +185,10 @@ export default class PuppeteerWebExtension {
 
         const config = (instanceSettings?.native || {}) as ioBroker.AdapterConfig;
         // Several puppeteer instances can extend the same web instance, so the path must be free to change
-        const path = (config.webPath || this.namespace).toString().replace(/^\/+|\/+$/g, '');
-        this.route = `/${path || this.namespace}`;
+        this.route = extensionRoute(config.webPath, this.namespace);
+        this.epaperProfiles = new Map(
+            normalizeEpaperProfiles(config.epaperProfiles).profiles.map(profile => [profile.name, profile]),
+        );
 
         // ioBroker.web already loads only extensions whose webInstance matches - checked again, so the
         // extension never answers on a web instance it was not configured for
@@ -206,6 +206,23 @@ export default class PuppeteerWebExtension {
                 next();
                 return;
             }
+
+            if (req.path === `/${EPAPER_FOLDER}` || req.path === `/${EPAPER_FOLDER}/`) {
+                this.onEpaperListRequest(res);
+                return;
+            }
+            const epaperName = matchEpaperRequest(req.path);
+            if (epaperName !== null) {
+                this.onEpaperRequest(epaperName, req, res).catch(e => {
+                    const message = describeError(e);
+                    this.adapter.log.error(`Cannot deliver E-Paper image "${epaperName}": ${message}`);
+                    if (!res.headersSent) {
+                        res.status(500).json({ error: message });
+                    }
+                });
+                return;
+            }
+
             this.onRequest(req, res).catch(e => {
                 const message = describeError(e);
                 this.adapter.log.error(`Cannot take screenshot: ${message}`);
@@ -341,6 +358,109 @@ export default class PuppeteerWebExtension {
         } else {
             res.setHeader('Content-Type', CONTENT_TYPES[type]);
             res.send(img);
+        }
+    }
+
+    /**
+     * GET `<route>/epaper/`
+     *
+     * Lists the active E-Paper profiles with the path of their image, to find the link for a display.
+     *
+     * @param res the express response
+     */
+    private onEpaperListRequest(res: Response): void {
+        const profiles = [...this.epaperProfiles.values()]
+            .filter(profile => profile.enabled)
+            .map(profile => ({
+                name: profile.name,
+                width: profile.width,
+                height: profile.height,
+                type: profile.type,
+                path: `${this.route}/${epaperFileName(profile)}`,
+            }));
+        res.json({ profiles });
+    }
+
+    /**
+     * GET `<route>/epaper/<name>` (also with `.png` / `.jpg`)
+     *
+     * Answers with the image the adapter rendered last for the profile, without rendering anything: the display gets
+     * its picture at once instead of waiting for the page to be built.
+     *
+     * - `ETag` with every image: a display that sends it back in `If-None-Match` gets `304 Not Modified` while the
+     *   image is the same, and can skip the slow and power hungry refresh of the panel.
+     * - `X-Next-Update`: seconds until the next image is expected (next scheduled render plus the duration of the
+     *   last one), so the display knows how long to sleep. Missing if the adapter does not run.
+     *
+     * @param name name of the profile
+     * @param req the express request
+     * @param res the express response
+     */
+    private async onEpaperRequest(name: string, req: Request, res: Response): Promise<void> {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+            res.setHeader('Allow', 'GET, HEAD');
+            res.status(405).json({ error: 'Only GET and HEAD are supported' });
+            return;
+        }
+
+        const profile = this.epaperProfiles.get(name);
+        if (!profile?.enabled) {
+            res.status(404).json({ error: `There is no active E-Paper profile "${name}" in ${this.namespace}` });
+            return;
+        }
+
+        let content: Buffer;
+        try {
+            const { file } = await this.adapter.readFileAsync(this.namespace, epaperFileName(profile));
+            content = Buffer.isBuffer(file) ? file : Buffer.from(file);
+        } catch {
+            content = Buffer.alloc(0);
+        }
+        if (!content.length) {
+            res.status(404).json({
+                error: `E-Paper "${name}" has not been rendered yet - see the log of ${this.namespace}`,
+            });
+            return;
+        }
+
+        const etag = computeEtag(content);
+        res.setHeader('ETag', etag);
+        // the client may keep the image, but has to ask whether it is still current
+        res.setHeader('Cache-Control', 'no-cache');
+
+        const nextUpdate = await this.secondsUntilNextImage(name);
+        if (nextUpdate > 0) {
+            res.setHeader('X-Next-Update', String(nextUpdate));
+        }
+
+        if (etagMatches(req.headers['if-none-match'], etag)) {
+            res.status(304).end();
+            return;
+        }
+
+        res.setHeader('Content-Type', EPAPER_CONTENT_TYPES[profile.type]);
+        res.status(200).send(content);
+    }
+
+    /**
+     * Seconds until the next image of a profile is expected, from the states the adapter keeps up to date.
+     *
+     * @param name name of the profile
+     * @returns 0 if unknown, e.g. because the adapter does not run and the next render lies in the past
+     */
+    private async secondsUntilNextImage(name: string): Promise<number> {
+        try {
+            const base = `${this.namespace}.${EPAPER_FOLDER}.${name}`;
+            const [next, duration] = await Promise.all([
+                this.adapter.getForeignStateAsync(`${base}.nextRender`),
+                this.adapter.getForeignStateAsync(`${base}.duration`),
+            ]);
+            if (typeof next?.val !== 'number') {
+                return 0;
+            }
+            return secondsUntilNextImage(next.val, typeof duration?.val === 'number' ? duration.val : 0, Date.now());
+        } catch {
+            return 0;
         }
     }
 

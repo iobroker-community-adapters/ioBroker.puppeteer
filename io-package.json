@@ -209,10 +209,24 @@
     "executablePath": "",
     "maxParallelRenders": 0,
     "webInstance": "*",
-    "webPath": "puppeteer"
+    "webPath": "puppeteer",
+    "epaperProfiles": [],
+    "epaperBaseUrl": ""
   },
   "objects": [],
   "instanceObjects": [
+    {
+      "_id": "",
+      "type": "meta",
+      "common": {
+        "name": {
+          "en": "E-Paper images",
+          "de": "E-Paper-Bilder"
+        },
+        "type": "meta.user"
+      },
+      "native": {}
+    },
     {
       "_id": "url",
       "type": "state",

@@ -1,5 +1,7 @@
 // This file extends the AdapterConfig type from "@types/iobroker"
 
+import type { EpaperProfileConfig } from './epaper';
+
 // Augment the globally declared type ioBroker.AdapterConfig
 declare global {
     namespace ioBroker {
@@ -39,6 +41,18 @@ declare global {
              * 0 means unlimited (default). Used to save RAM.
              */
             maxParallelRenders?: number;
+
+            /**
+             * Pages rendered in advance on a schedule (interval or CRON) and kept in the file storage of the
+             * instance, so an e-paper display only downloads the finished image from the web extension.
+             */
+            epaperProfiles?: EpaperProfileConfig[];
+
+            /**
+             * Address of the web server as the displays reach it, e.g. `http://192.168.1.2:8082`. Only used to show the
+             * URLs of the images; empty: taken from the web instance and its host.
+             */
+            epaperBaseUrl?: string;
         }
     }
 }
