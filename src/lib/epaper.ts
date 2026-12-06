@@ -278,3 +278,211 @@ export function secondsUntilNextImage(nextRender: number, lastDuration: number, 
     const expected = nextRender + Math.max(0, lastDuration);
     return Math.max(0, Math.ceil((expected - now) / 1000));
 }
+
+/**
+ * Path below which the web extension answers, e.g. `/puppeteer`: the `webPath` setting, or the namespace of the
+ * instance if it is empty.
+ *
+ * @param webPath the `webPath` setting
+ * @param namespace namespace of the puppeteer instance, e.g. `puppeteer.0`
+ */
+export function extensionRoute(webPath: unknown, namespace: string): string {
+    const path = (typeof webPath === 'string' && webPath ? webPath : namespace).replace(/^\/+|\/+$/g, '');
+    return `/${path || namespace}`;
+}
+
+/** What the address of an `ioBroker.web` instance is made of */
+export interface WebServerInfo {
+    /** e.g. `web.0` */
+    id: string;
+    /** `false` if the instance is disabled */
+    enabled: boolean;
+    /** `true` for https */
+    secure: boolean;
+    /** The port the server listens on */
+    port: number;
+    /** The address the server listens on: `0.0.0.0` or `::` for all of its host */
+    bind: string;
+    /** The addresses of its host, the one a display most likely reaches first */
+    addresses: string[];
+    /** Name of its host, for a host without known addresses */
+    hostname: string;
+}
+
+/** The parts of an `ioBroker.web` instance object that tell its address */
+export interface WebInstanceObjectLike {
+    /** e.g. `system.adapter.web.0` */
+    _id: string;
+    /** Whether the instance is enabled, and the host it runs on */
+    common?: { enabled?: boolean; host?: string };
+    /** The settings of the web server */
+    native?: { secure?: unknown; port?: unknown; bind?: unknown };
+}
+
+/** The parts of a `system.host.X` object that tell its addresses */
+export interface HostObjectLike {
+    /** The name of the host and all its addresses */
+    common?: { hostname?: string; address?: string[] };
+    /** The network interfaces of the host, by name */
+    native?: {
+        hardware?: {
+            networkInterfaces?: Record<
+                string,
+                { address?: string; family?: string | number; internal?: boolean }[] | undefined
+            >;
+        };
+    };
+}
+
+/** Containers, bridges of Docker, VPNs and tunnels: their addresses are rarely the ones a display in the LAN reaches */
+const VIRTUAL_INTERFACE = /^(docker|br-|veth|virbr|cni|flannel|kube|lxc|lxd|tailscale|zt|wg|tun|tap|vethernet)/i;
+
+/**
+ * Checks that an IPv4 address lies in one of the private ranges of a LAN (10/8, 172.16/12, 192.168/16).
+ *
+ * @param address the IPv4 address
+ */
+function isPrivateIPv4(address: string): boolean {
+    const [a, b] = address.split('.').map(Number);
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/**
+ * The addresses of a host, sorted by how likely an ESP32 in the LAN reaches them: IPv4 before IPv6 (the Arduino
+ * network stack rarely speaks IPv6), physical interfaces before containers and VPNs, private ranges before the rest.
+ * Loopback and link-local addresses are left out.
+ *
+ * @param host the `system.host.X` object
+ */
+export function rankHostAddresses(host: HostObjectLike | null | undefined): string[] {
+    const candidates: { address: string; ipv4: boolean; virtual: boolean }[] = [];
+    const interfaces = host?.native?.hardware?.networkInterfaces;
+
+    if (interfaces && typeof interfaces === 'object') {
+        for (const [name, entries] of Object.entries(interfaces)) {
+            for (const entry of entries || []) {
+                if (entry?.address && !entry.internal) {
+                    candidates.push({
+                        address: entry.address,
+                        ipv4: entry.family === 'IPv4' || entry.family === 4,
+                        virtual: VIRTUAL_INTERFACE.test(name),
+                    });
+                }
+            }
+        }
+    } else {
+        for (const address of host?.common?.address || []) {
+            if (typeof address === 'string' && address) {
+                candidates.push({ address, ipv4: !address.includes(':'), virtual: false });
+            }
+        }
+    }
+
+    const score = (candidate: (typeof candidates)[number]): number => {
+        if (!candidate.ipv4) {
+            return 4 + (candidate.virtual ? 1 : 0);
+        }
+        return (candidate.virtual ? 2 : 0) + (isPrivateIPv4(candidate.address) ? 0 : 1);
+    };
+
+    return candidates
+        .filter(({ address }) => {
+            const lower = address.toLowerCase();
+            return (
+                !lower.startsWith('127.') &&
+                lower !== '::1' &&
+                !lower.startsWith('169.254.') &&
+                !lower.startsWith('fe80:')
+            );
+        })
+        .map((candidate, index) => ({ ...candidate, index, score: score(candidate) }))
+        .sort((a, b) => a.score - b.score || a.index - b.index)
+        .map(({ address }) => address);
+}
+
+/**
+ * Collects the address of a web instance from its instance object and the object of its host.
+ *
+ * @param instance the `system.adapter.web.X` object
+ * @param host the `system.host.X` object of the host the instance runs on
+ */
+export function toWebServerInfo(
+    instance: WebInstanceObjectLike,
+    host: HostObjectLike | null | undefined,
+): WebServerInfo {
+    const rawPort = instance.native?.port;
+    const port = typeof rawPort === 'number' ? rawPort : typeof rawPort === 'string' ? parseInt(rawPort, 10) : NaN;
+    return {
+        id: instance._id.replace(/^system\.adapter\./, ''),
+        enabled: !!instance.common?.enabled,
+        secure: instance.native?.secure === true || instance.native?.secure === 'true',
+        port: Number.isFinite(port) && port > 0 ? port : 8082,
+        bind: typeof instance.native?.bind === 'string' ? instance.native.bind.trim() : '',
+        addresses: rankHostAddresses(host),
+        hostname: host?.common?.hostname || instance.common?.host || '',
+    };
+}
+
+/**
+ * Picks the web instance whose address is shown for the images.
+ *
+ * With one configured instance it is that one. With `*` (all of them) it is the best one: running before disabled,
+ * http before https (an ESP32 fetches http with much less code and memory), then the lowest instance number.
+ *
+ * @param servers all web instances
+ * @param webInstance the `webInstance` setting: `*` or e.g. `web.0`
+ * @returns the instance, or `null` if there is none
+ */
+export function pickWebServer(servers: WebServerInfo[], webInstance: string | undefined): WebServerInfo | null {
+    const wanted = webInstance || '*';
+    if (wanted !== '*') {
+        return servers.find(server => server.id === wanted) || null;
+    }
+    const number = (id: string): number => parseInt(id.split('.').pop() || '', 10) || 0;
+    return (
+        [...servers].sort(
+            (a, b) =>
+                Number(b.enabled) - Number(a.enabled) ||
+                Number(a.secure) - Number(b.secure) ||
+                number(a.id) - number(b.id),
+        )[0] || null
+    );
+}
+
+/**
+ * Base URL of a web instance, e.g. `http://192.168.1.2:8082`.
+ *
+ * @param server the web instance
+ */
+export function webServerBaseUrl(server: WebServerInfo): string {
+    const listensOnAll = !server.bind || server.bind === '0.0.0.0' || server.bind === '::';
+    const address = (listensOnAll ? server.addresses[0] : server.bind) || server.hostname || 'localhost';
+    const host = address.includes(':') ? `[${address}]` : address;
+    return `${server.secure ? 'https' : 'http'}://${host}:${server.port}`;
+}
+
+/**
+ * Reads the base URL the user entered for the displays: `192.168.1.2:8082` is taken as http.
+ *
+ * @param value the `epaperBaseUrl` setting
+ * @returns the URL without a trailing slash, or `null` if it is empty or no http(s) URL
+ */
+export function normalizeBaseUrl(value: unknown): string | null {
+    if (typeof value !== 'string' || !value.trim()) {
+        return null;
+    }
+    const trimmed = value.trim();
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    return isHttpUrl(url) ? url.replace(/\/+$/, '') : null;
+}
+
+/**
+ * The URL a display downloads the image of a profile from.
+ *
+ * @param baseUrl base URL of the web instance, e.g. `http://192.168.1.2:8082`
+ * @param route path of the web extension, e.g. `/puppeteer`
+ * @param profile the profile
+ */
+export function epaperImageUrl(baseUrl: string, route: string, profile: Pick<EpaperProfile, 'name' | 'type'>): string {
+    return `${baseUrl.replace(/\/+$/, '')}${route}/${epaperFileName(profile)}`;
+}

@@ -47,6 +47,12 @@ declare global {
              * instance, so an e-paper display only downloads the finished image from the web extension.
              */
             epaperProfiles?: EpaperProfileConfig[];
+
+            /**
+             * Address of the web server as the displays reach it, e.g. `http://192.168.1.2:8082`. Only used to show the
+             * URLs of the images; empty: taken from the web instance and its host.
+             */
+            epaperBaseUrl?: string;
         }
     }
 }

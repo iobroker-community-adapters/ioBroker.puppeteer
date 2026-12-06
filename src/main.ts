@@ -7,10 +7,19 @@ import { isObject } from './lib/tools';
 import {
     EPAPER_DEFAULTS,
     EPAPER_FOLDER,
+    EPAPER_NAME_PATTERN,
     computeEtag,
     epaperFileName,
+    epaperImageUrl,
+    extensionRoute,
+    normalizeBaseUrl,
     normalizeEpaperProfiles,
+    pickWebServer,
+    toWebServerInfo,
+    webServerBaseUrl,
     type EpaperProfile,
+    type HostObjectLike,
+    type WebServerInfo,
 } from './lib/epaper';
 
 const VALID_WAIT_UNTIL = ['load', 'domcontentloaded', 'networkidle0', 'networkidle2'] as const;
@@ -161,6 +170,12 @@ class PuppeteerAdapter extends utils.Adapter {
      * @param obj the ioBroker message object
      */
     private async onMessage(obj: ioBroker.Message): Promise<void> {
+        if (obj.command === 'epaperUrl') {
+            // asked by the settings dialog: needs no browser
+            await this.onEpaperUrlRequest(obj);
+            return;
+        }
+
         if (!this.browser) {
             // unload called
             return;
@@ -384,10 +399,28 @@ class PuppeteerAdapter extends utils.Adapter {
             native: {},
         });
 
+        let baseUrl: string | null = null;
+        try {
+            baseUrl = await this.getEpaperBaseUrl();
+        } catch (e) {
+            this.log.warn(`E-Paper: cannot find out the address of the web instance: ${e.message}`);
+        }
+        if (!baseUrl) {
+            this.log.warn(
+                'E-Paper: no web instance found to deliver the images. Install ioBroker.web or enter its address in the settings',
+            );
+        }
+        const route = extensionRoute(this.config.webPath, this.namespace);
+        const imageUrls = new Map<string, string>();
+
         const active: EpaperProfile[] = [];
         for (const profile of profiles) {
             this.epaperProfiles.set(profile.name, profile);
             await this.createEpaperObjects(profile);
+
+            const imageUrl = baseUrl ? epaperImageUrl(baseUrl, route, profile) : '';
+            imageUrls.set(profile.name, imageUrl);
+            await this.setStateChangedAsync(`${EPAPER_FOLDER}.${profile.name}.url`, imageUrl, true);
 
             if (!profile.enabled) {
                 this.log.info(`E-Paper "${profile.name}" is disabled`);
@@ -409,8 +442,9 @@ class PuppeteerAdapter extends utils.Adapter {
                 profile.schedule.type === 'cron'
                     ? `CRON "${profile.schedule.pattern}"`
                     : `every ${profile.schedule.minutes} min`;
+            const imageUrl = imageUrls.get(profile.name);
             this.log.info(
-                `E-Paper "${profile.name}": ${profile.width}x${profile.height} ${profile.type.toUpperCase()} of "${profile.url}", ${schedule}`,
+                `E-Paper "${profile.name}": ${profile.width}x${profile.height} ${profile.type.toUpperCase()} of "${profile.url}", ${schedule}${imageUrl ? `, image: ${imageUrl}` : ''}`,
             );
         }
 
@@ -559,6 +593,14 @@ class PuppeteerAdapter extends utils.Adapter {
         });
 
         const states: Record<string, ioBroker.StateCommon> = {
+            url: {
+                name: 'URL of the image for the display',
+                type: 'string',
+                role: 'url',
+                read: true,
+                write: false,
+                def: '',
+            },
             render: {
                 name: 'Render now',
                 type: 'boolean',
@@ -601,6 +643,88 @@ class PuppeteerAdapter extends utils.Adapter {
 
         for (const [state, common] of Object.entries(states)) {
             await this.extendObjectAsync(`${base}.${state}`, { type: 'state', common, native: {} });
+        }
+    }
+
+    /**
+     * Base URL of the web instance that delivers the images, as a display reaches it, e.g. `http://192.168.1.2:8082`.
+     *
+     * The address entered in the settings wins. Otherwise it is taken from the web instance (`webInstance`, or the best
+     * of all of them for `*`) and the addresses of its host.
+     *
+     * @param settings settings to use instead of the saved ones: the settings dialog asks before they are saved
+     * @param settings.webInstance the `webInstance` setting
+     * @param settings.baseUrl the `epaperBaseUrl` setting
+     * @returns the URL, or `null` if there is no web instance
+     */
+    private async getEpaperBaseUrl(settings: { webInstance?: string; baseUrl?: string } = {}): Promise<string | null> {
+        const configured = normalizeBaseUrl(settings.baseUrl ?? this.config.epaperBaseUrl);
+        if (configured) {
+            return configured;
+        }
+
+        const view = await this.getObjectViewAsync('system', 'instance', {
+            startkey: 'system.adapter.web.',
+            endkey: 'system.adapter.web.\u9999',
+        });
+        const hosts = new Map<string, HostObjectLike | null>();
+        const servers: WebServerInfo[] = [];
+        for (const row of view?.rows || []) {
+            const instance = row.value;
+            if (!instance || !/^system\.adapter\.web\.\d+$/.test(instance._id)) {
+                continue;
+            }
+            const hostName = instance.common?.host;
+            if (hostName && !hosts.has(hostName)) {
+                hosts.set(hostName, (await this.getForeignObjectAsync(`system.host.${hostName}`)) as HostObjectLike);
+            }
+            servers.push(toWebServerInfo(instance, hostName ? hosts.get(hostName) : null));
+        }
+
+        const server = pickWebServer(servers, settings.webInstance ?? this.config.webInstance);
+        return server ? webServerBaseUrl(server) : null;
+    }
+
+    /**
+     * The settings dialog shows the URL of the image of a profile, so it can be copied into the firmware of the
+     * display. It sends the values not saved yet, so the URL follows what is typed.
+     *
+     * @param obj the message: `{ name, type, webInstance?, webPath?, baseUrl? }`
+     */
+    private async onEpaperUrlRequest(obj: ioBroker.Message): Promise<void> {
+        const message = (isObject(obj.message) ? obj.message : {}) as Record<string, unknown>;
+        // a pattern of the settings dialog turns a missing value into "undefined"
+        const setting = (value: unknown): string | undefined =>
+            typeof value === 'string' && value !== 'undefined' && value !== 'null' ? value : undefined;
+
+        let answer: { text: string; style?: Record<string, string> };
+        const name = setting(message.name)?.trim() || '';
+        if (!EPAPER_NAME_PATTERN.test(name)) {
+            answer = {
+                text: 'Enter a name of letters, digits, "_" or "-" to see the URL',
+                style: { color: 'orange' },
+            };
+        } else {
+            try {
+                const baseUrl = await this.getEpaperBaseUrl({
+                    webInstance: setting(message.webInstance),
+                    baseUrl: setting(message.baseUrl),
+                });
+                const type = setting(message.type) === 'jpeg' ? 'jpeg' : 'png';
+                const webPath = setting(message.webPath) ?? this.config.webPath;
+                answer = baseUrl
+                    ? { text: epaperImageUrl(baseUrl, extensionRoute(webPath, this.namespace), { name, type }) }
+                    : {
+                          text: 'No web instance found: install ioBroker.web or enter its address in the settings',
+                          style: { color: 'red' },
+                      };
+            } catch (e) {
+                answer = { text: `Cannot find out the URL: ${e.message}`, style: { color: 'red' } };
+            }
+        }
+
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
     }
 

@@ -19,6 +19,7 @@ import {
     computeEtag,
     epaperFileName,
     etagMatches,
+    extensionRoute,
     isHttpUrl,
     matchEpaperRequest,
     normalizeEpaperProfiles,
@@ -184,8 +185,7 @@ export default class PuppeteerWebExtension {
 
         const config = (instanceSettings?.native || {}) as ioBroker.AdapterConfig;
         // Several puppeteer instances can extend the same web instance, so the path must be free to change
-        const path = (config.webPath || this.namespace).toString().replace(/^\/+|\/+$/g, '');
-        this.route = `/${path || this.namespace}`;
+        this.route = extensionRoute(config.webPath, this.namespace);
         this.epaperProfiles = new Map(
             normalizeEpaperProfiles(config.epaperProfiles).profiles.map(profile => [profile.name, profile]),
         );

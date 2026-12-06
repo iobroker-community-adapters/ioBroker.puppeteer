@@ -210,7 +210,8 @@
     "maxParallelRenders": 0,
     "webInstance": "*",
     "webPath": "puppeteer",
-    "epaperProfiles": []
+    "epaperProfiles": [],
+    "epaperBaseUrl": ""
   },
   "objects": [],
   "instanceObjects": [

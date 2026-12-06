@@ -34,5 +34,9 @@
     "epaperScheduleCron": "CRON",
     "epaperInterval": "Elke (minuten)",
     "epaperCron": "CRON-expressie",
-    "epaperCronHelp": "bijv. */10 6-22 * * * = elke 10 minuten van 6:00 tot 22:50"
+    "epaperCronHelp": "bijv. */10 6-22 * * * = elke 10 minuten van 6:00 tot 22:50",
+    "epaperBaseUrl": "Adres van de webserver voor de displays",
+    "epaperBaseUrlHelp": "Optioneel, bijv. http://192.168.1.2:8082. Leeg: bepaald uit de web-instantie en de host ervan",
+    "epaperImageUrl": "URL van de afbeelding voor het display",
+    "epaperImageUrlHelp": "Kopieer deze naar de firmware van het display. Zichtbaar zolang de instantie draait"
 }

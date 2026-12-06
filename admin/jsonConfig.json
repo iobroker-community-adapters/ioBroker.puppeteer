@@ -115,6 +115,18 @@
                     "lg": 12,
                     "xl": 12
                 },
+                "epaperBaseUrl": {
+                    "type": "text",
+                    "label": "epaperBaseUrl",
+                    "help": "epaperBaseUrlHelp",
+                    "placeholder": "http://192.168.1.2:8082",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
                 "epaperProfiles": {
                     "type": "accordion",
                     "titleAttr": "name",
@@ -160,6 +172,26 @@
                             "md": 6,
                             "lg": 6,
                             "xl": 6
+                        },
+                        {
+                            "type": "textSendTo",
+                            "attr": "_imageUrl",
+                            "label": "epaperImageUrl",
+                            "help": "epaperImageUrlHelp",
+                            "container": "text",
+                            "copyToClipboard": true,
+                            "command": "epaperUrl",
+                            "jsonData": "{\"name\": \"${data.name}\", \"type\": \"${data.type}\", \"webInstance\": \"${globalData.webInstance}\", \"webPath\": \"${globalData.webPath}\", \"baseUrl\": \"${globalData.epaperBaseUrl}\"}",
+                            "alsoDependsOn": [
+                                "name",
+                                "type"
+                            ],
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
                         },
                         {
                             "type": "number",

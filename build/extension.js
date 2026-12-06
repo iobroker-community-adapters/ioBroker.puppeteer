@@ -105,8 +105,7 @@ class PuppeteerWebExtension {
     this.adapter = adapter;
     this.namespace = instanceSettings ? instanceSettings._id.substring("system.adapter.".length) : "puppeteer";
     const config = (instanceSettings == null ? void 0 : instanceSettings.native) || {};
-    const path = (config.webPath || this.namespace).toString().replace(/^\/+|\/+$/g, "");
-    this.route = `/${path || this.namespace}`;
+    this.route = (0, import_epaper.extensionRoute)(config.webPath, this.namespace);
     this.epaperProfiles = new Map(
       (0, import_epaper.normalizeEpaperProfiles)(config.epaperProfiles).profiles.map((profile) => [profile.name, profile])
     );

@@ -131,6 +131,10 @@ class PuppeteerAdapter extends utils.Adapter {
    */
   async onMessage(obj) {
     var _a, _b;
+    if (obj.command === "epaperUrl") {
+      await this.onEpaperUrlRequest(obj);
+      return;
+    }
     if (!this.browser) {
       return;
     }
@@ -308,10 +312,26 @@ class PuppeteerAdapter extends utils.Adapter {
       common: { name: "E-Paper profiles" },
       native: {}
     });
+    let baseUrl = null;
+    try {
+      baseUrl = await this.getEpaperBaseUrl();
+    } catch (e) {
+      this.log.warn(`E-Paper: cannot find out the address of the web instance: ${e.message}`);
+    }
+    if (!baseUrl) {
+      this.log.warn(
+        "E-Paper: no web instance found to deliver the images. Install ioBroker.web or enter its address in the settings"
+      );
+    }
+    const route = (0, import_epaper.extensionRoute)(this.config.webPath, this.namespace);
+    const imageUrls = /* @__PURE__ */ new Map();
     const active = [];
     for (const profile of profiles) {
       this.epaperProfiles.set(profile.name, profile);
       await this.createEpaperObjects(profile);
+      const imageUrl = baseUrl ? (0, import_epaper.epaperImageUrl)(baseUrl, route, profile) : "";
+      imageUrls.set(profile.name, imageUrl);
+      await this.setStateChangedAsync(`${import_epaper.EPAPER_FOLDER}.${profile.name}.url`, imageUrl, true);
       if (!profile.enabled) {
         this.log.info(`E-Paper "${profile.name}" is disabled`);
         await this.setStateAsync(`${import_epaper.EPAPER_FOLDER}.${profile.name}.nextRender`, null, true);
@@ -326,8 +346,9 @@ class PuppeteerAdapter extends utils.Adapter {
     this.subscribeStates(`${import_epaper.EPAPER_FOLDER}.*.render`);
     for (const profile of active) {
       const schedule = profile.schedule.type === "cron" ? `CRON "${profile.schedule.pattern}"` : `every ${profile.schedule.minutes} min`;
+      const imageUrl = imageUrls.get(profile.name);
       this.log.info(
-        `E-Paper "${profile.name}": ${profile.width}x${profile.height} ${profile.type.toUpperCase()} of "${profile.url}", ${schedule}`
+        `E-Paper "${profile.name}": ${profile.width}x${profile.height} ${profile.type.toUpperCase()} of "${profile.url}", ${schedule}${imageUrl ? `, image: ${imageUrl}` : ""}`
       );
     }
     void (async () => {
@@ -464,6 +485,14 @@ class PuppeteerAdapter extends utils.Adapter {
       native: { file: (0, import_epaper.epaperFileName)(profile) }
     });
     const states = {
+      url: {
+        name: "URL of the image for the display",
+        type: "string",
+        role: "url",
+        read: true,
+        write: false,
+        def: ""
+      },
       render: {
         name: "Render now",
         type: "boolean",
@@ -505,6 +534,80 @@ class PuppeteerAdapter extends utils.Adapter {
     };
     for (const [state, common] of Object.entries(states)) {
       await this.extendObjectAsync(`${base}.${state}`, { type: "state", common, native: {} });
+    }
+  }
+  /**
+   * Base URL of the web instance that delivers the images, as a display reaches it, e.g. `http://192.168.1.2:8082`.
+   *
+   * The address entered in the settings wins. Otherwise it is taken from the web instance (`webInstance`, or the best
+   * of all of them for `*`) and the addresses of its host.
+   *
+   * @param settings settings to use instead of the saved ones: the settings dialog asks before they are saved
+   * @param settings.webInstance the `webInstance` setting
+   * @param settings.baseUrl the `epaperBaseUrl` setting
+   * @returns the URL, or `null` if there is no web instance
+   */
+  async getEpaperBaseUrl(settings = {}) {
+    var _a, _b, _c;
+    const configured = (0, import_epaper.normalizeBaseUrl)((_a = settings.baseUrl) != null ? _a : this.config.epaperBaseUrl);
+    if (configured) {
+      return configured;
+    }
+    const view = await this.getObjectViewAsync("system", "instance", {
+      startkey: "system.adapter.web.",
+      endkey: "system.adapter.web.\u9999"
+    });
+    const hosts = /* @__PURE__ */ new Map();
+    const servers = [];
+    for (const row of (view == null ? void 0 : view.rows) || []) {
+      const instance = row.value;
+      if (!instance || !/^system\.adapter\.web\.\d+$/.test(instance._id)) {
+        continue;
+      }
+      const hostName = (_b = instance.common) == null ? void 0 : _b.host;
+      if (hostName && !hosts.has(hostName)) {
+        hosts.set(hostName, await this.getForeignObjectAsync(`system.host.${hostName}`));
+      }
+      servers.push((0, import_epaper.toWebServerInfo)(instance, hostName ? hosts.get(hostName) : null));
+    }
+    const server = (0, import_epaper.pickWebServer)(servers, (_c = settings.webInstance) != null ? _c : this.config.webInstance);
+    return server ? (0, import_epaper.webServerBaseUrl)(server) : null;
+  }
+  /**
+   * The settings dialog shows the URL of the image of a profile, so it can be copied into the firmware of the
+   * display. It sends the values not saved yet, so the URL follows what is typed.
+   *
+   * @param obj the message: `{ name, type, webInstance?, webPath?, baseUrl? }`
+   */
+  async onEpaperUrlRequest(obj) {
+    var _a, _b;
+    const message = (0, import_tools.isObject)(obj.message) ? obj.message : {};
+    const setting = (value) => typeof value === "string" && value !== "undefined" && value !== "null" ? value : void 0;
+    let answer;
+    const name = ((_a = setting(message.name)) == null ? void 0 : _a.trim()) || "";
+    if (!import_epaper.EPAPER_NAME_PATTERN.test(name)) {
+      answer = {
+        text: 'Enter a name of letters, digits, "_" or "-" to see the URL',
+        style: { color: "orange" }
+      };
+    } else {
+      try {
+        const baseUrl = await this.getEpaperBaseUrl({
+          webInstance: setting(message.webInstance),
+          baseUrl: setting(message.baseUrl)
+        });
+        const type = setting(message.type) === "jpeg" ? "jpeg" : "png";
+        const webPath = (_b = setting(message.webPath)) != null ? _b : this.config.webPath;
+        answer = baseUrl ? { text: (0, import_epaper.epaperImageUrl)(baseUrl, (0, import_epaper.extensionRoute)(webPath, this.namespace), { name, type }) } : {
+          text: "No web instance found: install ioBroker.web or enter its address in the settings",
+          style: { color: "red" }
+        };
+      } catch (e) {
+        answer = { text: `Cannot find out the URL: ${e.message}`, style: { color: "red" } };
+      }
+    }
+    if (obj.callback) {
+      this.sendTo(obj.from, obj.command, answer, obj.callback);
     }
   }
   /**

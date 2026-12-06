@@ -34,5 +34,9 @@
     "epaperScheduleCron": "CRON",
     "epaperInterval": "每隔 (分钟)",
     "epaperCron": "CRON 表达式",
-    "epaperCronHelp": "例如 */10 6-22 * * * = 6:00 至 22:50 每 10 分钟一次"
+    "epaperCronHelp": "例如 */10 6-22 * * * = 6:00 至 22:50 每 10 分钟一次",
+    "epaperBaseUrl": "供显示屏使用的 Web 服务器地址",
+    "epaperBaseUrlHelp": "可选，例如 http://192.168.1.2:8082。留空：根据 web 实例及其主机自动确定",
+    "epaperImageUrl": "显示屏图像的 URL",
+    "epaperImageUrlHelp": "将其复制到显示屏固件中。仅在实例运行时显示"
 }

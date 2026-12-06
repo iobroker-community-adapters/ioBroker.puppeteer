@@ -238,12 +238,19 @@ Configure the profiles in the instance settings, tab **E-Paper**:
 | Wait for selector     | Optional CSS selector that only exists once the data is rendered                                          |
 | Additional wait (ms)  | Time for widgets and charts to finish drawing, after the page and the selector are there                  |
 | Schedule              | Every _n_ minutes, or a CRON pattern, e.g. `*/10 6-22 * * *` (every 10 minutes from 6:00 to 22:50)        |
+| URL of the image      | Shown, not set: the link the display downloads the image from, with a button to copy it into the firmware. Follows the name and the format while you type; shown while the instance is running |
+
+Above the profiles, **Address of the web server for the displays** is optional. Empty, the address is taken from the
+web instance (`webInstance`; with "all", a running http instance is preferred, since an ESP32 fetches http with much
+less effort) and from the addresses of its host, private LAN addresses first. Enter it, e.g. `http://192.168.1.2:8082`,
+if ioBroker runs in Docker or behind a reverse proxy and the displays reach it under another address.
 
 Every profile is rendered once when the adapter starts and then on its schedule. As the rendering happens in the
 background, generous wait times cost the display nothing.
 
 ### Getting the image
-The web extension (see above) serves the images:
+The web extension (see above) serves the images. The settings dialog shows the complete link of every profile, the
+state `url` holds it too, and the log names it when the adapter starts:
 
 ```
 http://<web-ip>:8082/puppeteer/epaper/<name>.png    (or .jpg, or without extension)
@@ -265,6 +272,7 @@ For every profile the adapter creates `puppeteer.0.epaper.<name>.*`:
 
 | State        | Meaning                                                       |
 |--------------|---------------------------------------------------------------|
+| `url`        | Link of the image for the display                             |
 | `render`     | Button: render now, e.g. from a script when a value changes   |
 | `lastRender` | Time of the last successful render                            |
 | `nextRender` | Time of the next scheduled render                             |
@@ -315,7 +323,7 @@ This adapter would not have been possible without the great work of @foxriver67 
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- (@GermanBluefox) Added E-Paper profiles: pages (e.g. vis-2 views) are rendered in advance on an interval or CRON schedule and served by the web extension at once, with ETag/304 and a hint when the next image is due
+- (@GermanBluefox) Added E-Paper profiles: pages (e.g. vis-2 views) are rendered in advance on an interval or CRON schedule and served by the web extension at once, with ETag/304 and a hint when the next image is due. The settings show the link of every image, ready to copy
 
 ### 1.1.3 (2026-12-06)
 - (@GermanBluefox) Updated puppeteer to 26.0.0 (Chrome 158)

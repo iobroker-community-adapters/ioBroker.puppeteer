@@ -123,6 +123,8 @@ tests.integration(join(dirname(fileURLToPath(import.meta.url)), '..'), {
                         // invalid: must be skipped with a warning without taking the valid profile down
                         { enabled: true, name: 'not valid', url: pageUrl },
                     ],
+                    // the test system has no web instance to take the address from
+                    epaperBaseUrl: '192.168.1.2:8082/',
                 });
                 await harness.startAdapterAndWait();
 
@@ -140,6 +142,9 @@ tests.integration(join(dirname(fileURLToPath(import.meta.url)), '..'), {
                 expect(nextRender?.val)
                     .to.be.a('number')
                     .and.greaterThan(Date.now() + 3 * 60_000);
+
+                const url = await getState(harness.states, 'puppeteer.0.epaper.test.url');
+                expect(url?.val).to.equal('http://192.168.1.2:8082/puppeteer/epaper/test.png');
 
                 const png = await readFile(harness.objects, 'puppeteer.0', 'epaper/test.png');
                 expect(png.subarray(0, 8).toString('hex')).to.equal('89504e470d0a1a0a');
@@ -166,6 +171,35 @@ tests.integration(join(dirname(fileURLToPath(import.meta.url)), '..'), {
                 const button = await getState(harness.states, 'puppeteer.0.epaper.test.render');
                 expect(button?.val).to.equal(false);
                 expect(button?.ack).to.equal(true);
+            });
+
+            it('tells the settings dialog the URL of the image, with the values not saved yet', async function () {
+                this.timeout(30_000);
+                const harness = getHarness();
+                const ask = message =>
+                    new Promise(resolve => harness.sendTo('puppeteer.0', 'epaperUrl', message, resolve));
+
+                const answer = await ask({
+                    name: 'kitchen',
+                    type: 'jpeg',
+                    webInstance: '*',
+                    webPath: 'screens',
+                    baseUrl: 'http://192.168.1.3:8082',
+                });
+                expect(answer.text).to.equal('http://192.168.1.3:8082/screens/epaper/kitchen.jpg');
+
+                // what the settings dialog sends for values that are not there: the saved settings are used
+                const saved = await ask({
+                    name: 'test',
+                    type: 'png',
+                    webInstance: 'undefined',
+                    webPath: 'undefined',
+                    baseUrl: 'undefined',
+                });
+                expect(saved.text).to.equal('http://192.168.1.2:8082/puppeteer/epaper/test.png');
+
+                const invalid = await ask({ name: 'not valid', type: 'png' });
+                expect(invalid.style).to.deep.equal({ color: 'orange' });
             });
         });
     },

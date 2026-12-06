@@ -34,5 +34,9 @@
     "epaperScheduleCron": "CRON",
     "epaperInterval": "Co (minut)",
     "epaperCron": "Wyrażenie CRON",
-    "epaperCronHelp": "np. */10 6-22 * * * = co 10 minut od 6:00 do 22:50"
+    "epaperCronHelp": "np. */10 6-22 * * * = co 10 minut od 6:00 do 22:50",
+    "epaperBaseUrl": "Adres serwera WWW dla wyświetlaczy",
+    "epaperBaseUrlHelp": "Opcjonalnie, np. http://192.168.1.2:8082. Puste: ustalany na podstawie instancji web i jej hosta",
+    "epaperImageUrl": "URL obrazu dla wyświetlacza",
+    "epaperImageUrlHelp": "Skopiuj go do oprogramowania wyświetlacza. Widoczny, gdy instancja działa"
 }

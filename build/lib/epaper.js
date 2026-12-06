@@ -24,11 +24,18 @@ __export(epaper_exports, {
   EPAPER_NAME_PATTERN: () => EPAPER_NAME_PATTERN,
   computeEtag: () => computeEtag,
   epaperFileName: () => epaperFileName,
+  epaperImageUrl: () => epaperImageUrl,
   etagMatches: () => etagMatches,
+  extensionRoute: () => extensionRoute,
   isHttpUrl: () => isHttpUrl,
   matchEpaperRequest: () => matchEpaperRequest,
+  normalizeBaseUrl: () => normalizeBaseUrl,
   normalizeEpaperProfiles: () => normalizeEpaperProfiles,
-  secondsUntilNextImage: () => secondsUntilNextImage
+  pickWebServer: () => pickWebServer,
+  rankHostAddresses: () => rankHostAddresses,
+  secondsUntilNextImage: () => secondsUntilNextImage,
+  toWebServerInfo: () => toWebServerInfo,
+  webServerBaseUrl: () => webServerBaseUrl
 });
 module.exports = __toCommonJS(epaper_exports);
 var import_node_crypto = require("node:crypto");
@@ -157,6 +164,90 @@ function secondsUntilNextImage(nextRender, lastDuration, now) {
   const expected = nextRender + Math.max(0, lastDuration);
   return Math.max(0, Math.ceil((expected - now) / 1e3));
 }
+function extensionRoute(webPath, namespace) {
+  const path = (typeof webPath === "string" && webPath ? webPath : namespace).replace(/^\/+|\/+$/g, "");
+  return `/${path || namespace}`;
+}
+const VIRTUAL_INTERFACE = /^(docker|br-|veth|virbr|cni|flannel|kube|lxc|lxd|tailscale|zt|wg|tun|tap|vethernet)/i;
+function isPrivateIPv4(address) {
+  const [a, b] = address.split(".").map(Number);
+  return a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168;
+}
+function rankHostAddresses(host) {
+  var _a, _b, _c;
+  const candidates = [];
+  const interfaces = (_b = (_a = host == null ? void 0 : host.native) == null ? void 0 : _a.hardware) == null ? void 0 : _b.networkInterfaces;
+  if (interfaces && typeof interfaces === "object") {
+    for (const [name, entries] of Object.entries(interfaces)) {
+      for (const entry of entries || []) {
+        if ((entry == null ? void 0 : entry.address) && !entry.internal) {
+          candidates.push({
+            address: entry.address,
+            ipv4: entry.family === "IPv4" || entry.family === 4,
+            virtual: VIRTUAL_INTERFACE.test(name)
+          });
+        }
+      }
+    }
+  } else {
+    for (const address of ((_c = host == null ? void 0 : host.common) == null ? void 0 : _c.address) || []) {
+      if (typeof address === "string" && address) {
+        candidates.push({ address, ipv4: !address.includes(":"), virtual: false });
+      }
+    }
+  }
+  const score = (candidate) => {
+    if (!candidate.ipv4) {
+      return 4 + (candidate.virtual ? 1 : 0);
+    }
+    return (candidate.virtual ? 2 : 0) + (isPrivateIPv4(candidate.address) ? 0 : 1);
+  };
+  return candidates.filter(({ address }) => {
+    const lower = address.toLowerCase();
+    return !lower.startsWith("127.") && lower !== "::1" && !lower.startsWith("169.254.") && !lower.startsWith("fe80:");
+  }).map((candidate, index) => ({ ...candidate, index, score: score(candidate) })).sort((a, b) => a.score - b.score || a.index - b.index).map(({ address }) => address);
+}
+function toWebServerInfo(instance, host) {
+  var _a, _b, _c, _d, _e, _f, _g;
+  const rawPort = (_a = instance.native) == null ? void 0 : _a.port;
+  const port = typeof rawPort === "number" ? rawPort : typeof rawPort === "string" ? parseInt(rawPort, 10) : NaN;
+  return {
+    id: instance._id.replace(/^system\.adapter\./, ""),
+    enabled: !!((_b = instance.common) == null ? void 0 : _b.enabled),
+    secure: ((_c = instance.native) == null ? void 0 : _c.secure) === true || ((_d = instance.native) == null ? void 0 : _d.secure) === "true",
+    port: Number.isFinite(port) && port > 0 ? port : 8082,
+    bind: typeof ((_e = instance.native) == null ? void 0 : _e.bind) === "string" ? instance.native.bind.trim() : "",
+    addresses: rankHostAddresses(host),
+    hostname: ((_f = host == null ? void 0 : host.common) == null ? void 0 : _f.hostname) || ((_g = instance.common) == null ? void 0 : _g.host) || ""
+  };
+}
+function pickWebServer(servers, webInstance) {
+  const wanted = webInstance || "*";
+  if (wanted !== "*") {
+    return servers.find((server) => server.id === wanted) || null;
+  }
+  const number = (id) => parseInt(id.split(".").pop() || "", 10) || 0;
+  return [...servers].sort(
+    (a, b) => Number(b.enabled) - Number(a.enabled) || Number(a.secure) - Number(b.secure) || number(a.id) - number(b.id)
+  )[0] || null;
+}
+function webServerBaseUrl(server) {
+  const listensOnAll = !server.bind || server.bind === "0.0.0.0" || server.bind === "::";
+  const address = (listensOnAll ? server.addresses[0] : server.bind) || server.hostname || "localhost";
+  const host = address.includes(":") ? `[${address}]` : address;
+  return `${server.secure ? "https" : "http"}://${host}:${server.port}`;
+}
+function normalizeBaseUrl(value) {
+  if (typeof value !== "string" || !value.trim()) {
+    return null;
+  }
+  const trimmed = value.trim();
+  const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  return isHttpUrl(url) ? url.replace(/\/+$/, "") : null;
+}
+function epaperImageUrl(baseUrl, route, profile) {
+  return `${baseUrl.replace(/\/+$/, "")}${route}/${epaperFileName(profile)}`;
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   EPAPER_CONTENT_TYPES,
@@ -165,10 +256,17 @@ function secondsUntilNextImage(nextRender, lastDuration, now) {
   EPAPER_NAME_PATTERN,
   computeEtag,
   epaperFileName,
+  epaperImageUrl,
   etagMatches,
+  extensionRoute,
   isHttpUrl,
   matchEpaperRequest,
+  normalizeBaseUrl,
   normalizeEpaperProfiles,
-  secondsUntilNextImage
+  pickWebServer,
+  rankHostAddresses,
+  secondsUntilNextImage,
+  toWebServerInfo,
+  webServerBaseUrl
 });
 //# sourceMappingURL=epaper.js.map

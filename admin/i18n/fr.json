@@ -34,5 +34,9 @@
     "epaperScheduleCron": "CRON",
     "epaperInterval": "Toutes les (minutes)",
     "epaperCron": "Expression CRON",
-    "epaperCronHelp": "p. ex. */10 6-22 * * * = toutes les 10 minutes de 6h00 à 22h50"
+    "epaperCronHelp": "p. ex. */10 6-22 * * * = toutes les 10 minutes de 6h00 à 22h50",
+    "epaperBaseUrl": "Adresse du serveur web pour les écrans",
+    "epaperBaseUrlHelp": "Facultatif, p. ex. http://192.168.1.2:8082. Vide : déterminée à partir de l'instance web et de son hôte",
+    "epaperImageUrl": "URL de l'image pour l'écran",
+    "epaperImageUrlHelp": "À copier dans le firmware de l'écran. Affichée tant que l'instance fonctionne"
 }

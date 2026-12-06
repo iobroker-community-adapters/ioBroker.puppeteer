@@ -34,5 +34,9 @@
     "epaperScheduleCron": "CRON",
     "epaperInterval": "A cada (minutos)",
     "epaperCron": "Expressão CRON",
-    "epaperCronHelp": "p. ex. */10 6-22 * * * = a cada 10 minutos das 6:00 às 22:50"
+    "epaperCronHelp": "p. ex. */10 6-22 * * * = a cada 10 minutos das 6:00 às 22:50",
+    "epaperBaseUrl": "Endereço do servidor web para os displays",
+    "epaperBaseUrlHelp": "Opcional, p. ex. http://192.168.1.2:8082. Vazio: obtido da instância web e do seu host",
+    "epaperImageUrl": "URL da imagem para o display",
+    "epaperImageUrlHelp": "Copie-a para o firmware do display. Exibida enquanto a instância estiver em execução"
 }
